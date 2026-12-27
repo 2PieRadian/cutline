@@ -1,0 +1,79 @@
+:root {
+  /* 60% Neutral Studio Surfaces */
+  --bg-canvas: #f3f5f8;
+  --bg-surface: #ffffff;
+  --bg-recessed: #eaecef;
+  --bg-well: #e3e7ee;
+  --bg-hover: #f6f8fb;
+  --bg-active: #eef2f8;
+
+  /* Hairlines & Structural Borders */
+  --border-subtle: #e1e5ec;
+  --border-strong: #c8d0dc;
+  --border-focus: #1d5ce5;
+
+  /* 30% Precision Slate Ink */
+  --ink-primary: #11141b;
+  --ink-secondary: #474e5d;
+  --ink-muted: #666f80;
+  --ink-on-dark: #ffffff;
+
+  /* 10% Role-Bound Acoustic Accents (Split-Complementary) */
+  --accent-cobalt: #1d5ce5;
+  --accent-cobalt-hover: #1649b8;
+  --accent-cobalt-soft: #eaf1fe;
+  --accent-cobalt-border: #adc6fa;
+
+  --accent-vermilion: #d94626;
+  --accent-vermilion-hover: #b8371b;
+  --accent-vermilion-soft: #fdeeeb;
+
+  --accent-teal: #0f766e;
+  --accent-teal-soft: #e6f4f2;
+  --accent-teal-border: #9ad4cb;
+
+  --accent-amber: #b45309;
+  --accent-amber-soft: #fdf3e7;
+
+  /* Clip Organization Palette */
+  --clip-cobalt-bg: #eef4ff;
+  --clip-cobalt-wave: #2563eb;
+  --clip-cobalt-rms: #1e40af;
+  --clip-cobalt-border: #a5c3fc;
+
+  --clip-teal-bg: #ebf7f5;
+  --clip-teal-wave: #0f766e;
+  --clip-teal-rms: #115e59;
+  --clip-teal-border: #99d5ce;
+
+  --clip-ochre-bg: #fdf5ea;
+  --clip-ochre-wave: #b45309;
+  --clip-ochre-rms: #92400e;
+  --clip-ochre-border: #ecc898;
+
+  --clip-plum-bg: #f4f0fe;
+  --clip-plum-wave: #6d28d9;
+  --clip-plum-rms: #5b21b6;
+  --clip-plum-border: #c9b5f7;
+
+  --clip-slate-bg: #eff2f6;
+  --clip-slate-wave: #334155;
+  --clip-slate-rms: #1e293b;
+  --clip-slate-border: #bcc5d3;
+
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Spacing & Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 9999px;
+
+  /* Subtle Single Elevation Tier */
+  --shadow-popover: 0 8px 24px rgba(17, 20, 27, 0.08), 0 1px 3px rgba(17, 20, 27, 0.05);
+  --shadow-modal: 0 20px 48px rgba(17, 20, 27, 0.14), 0 2px 6px rgba(17, 20, 27, 0.06);
+}
