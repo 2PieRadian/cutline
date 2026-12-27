@@ -1,7 +1,9 @@
 import React from 'react';
+import { Volume2, VolumeX } from 'lucide-react';
 import { CLIP_PALETTE } from '../../constants/studio';
 import type { AudioClip } from '../../types/audio';
 import { formatShortTime } from '../../utils/formatters';
+import { ClipVolumePopover } from './ClipVolumePopover';
 
 interface ClipBlockProps {
   clip: AudioClip;
@@ -11,6 +13,11 @@ interface ClipBlockProps {
   heightPx: number;
   pixelsPerSecond: number;
   isSelected: boolean;
+  isVolumeOpen: boolean;
+  onToggleVolumePopover: () => void;
+  onChangeGain: (gain: number, commit: boolean) => void;
+  onToggleMute: () => void;
+  onCommitVolume: () => void;
   onBodyMouseDown: (e: React.MouseEvent) => void;
   onTrimLeftMouseDown: (e: React.MouseEvent) => void;
   onTrimRightMouseDown: (e: React.MouseEvent) => void;
@@ -26,6 +33,11 @@ export const ClipBlock: React.FC<ClipBlockProps> = ({
   heightPx,
   pixelsPerSecond,
   isSelected,
+  isVolumeOpen,
+  onToggleVolumePopover,
+  onChangeGain,
+  onToggleMute,
+  onCommitVolume,
   onBodyMouseDown,
   onTrimLeftMouseDown,
   onTrimRightMouseDown,
@@ -35,10 +47,14 @@ export const ClipBlock: React.FC<ClipBlockProps> = ({
   const palette = CLIP_PALETTE[clip.color] ?? CLIP_PALETTE.cobalt;
   const fadeInPx = clip.fadeIn * pixelsPerSecond;
   const fadeOutPx = clip.fadeOut * pixelsPerSecond;
+  const volPct = Math.round(clip.gain * 100);
+  const isGainAdjusted = clip.muted || Math.abs(clip.gain - 1) > 0.01;
 
   return (
     <div
-      className={`clip-box ${isSelected ? 'is-selected' : ''} ${clip.muted ? 'is-muted' : ''}`}
+      className={`clip-box ${isSelected ? 'is-selected' : ''} ${clip.muted ? 'is-muted' : ''} ${
+        isVolumeOpen ? 'has-popover' : ''
+      }`}
       style={{
         left: `${leftPx}px`,
         width: `${widthPx}px`,
@@ -55,17 +71,47 @@ export const ClipBlock: React.FC<ClipBlockProps> = ({
             <span className="clip-color-dot" style={{ background: palette.dot }} />
             <span className="clip-title">{clip.name}</span>
           </div>
-          {widthPx > 125 && (
+
+          {widthPx > 100 && (
             <div className="clip-meta-badges">
               {clip.reversed && <span className="clip-flag-tag">Rev</span>}
-              {clip.muted && <span className="clip-flag-tag">Muted</span>}
-              {Math.abs(clip.gain - 1) > 0.01 && (
-                <span className="clip-flag-tag mono">{Math.round(clip.gain * 100)}%</span>
+
+              <button
+                type="button"
+                className={`clip-vol-btn ${isGainAdjusted ? 'is-adjusted' : ''} ${
+                  isVolumeOpen ? 'is-open' : ''
+                }`}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleVolumePopover();
+                }}
+                title="Adjust volume for this part"
+                aria-label={`Adjust volume for ${clip.name}`}
+                aria-expanded={isVolumeOpen}
+              >
+                {clip.muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
+                <span className="mono">{clip.muted ? 'Mute' : `${volPct}%`}</span>
+              </button>
+
+              {widthPx > 175 && (
+                <span className="clip-duration-tag">{formatShortTime(clip.duration)}</span>
               )}
-              <span className="clip-duration-tag">{formatShortTime(clip.duration)}</span>
             </div>
           )}
         </div>
+      )}
+
+      {isVolumeOpen && (
+        <ClipVolumePopover
+          clipName={clip.name}
+          gain={clip.gain}
+          muted={clip.muted}
+          alignLeft={leftPx + widthPx < 250}
+          onChangeGain={onChangeGain}
+          onToggleMute={onToggleMute}
+          onCommit={onCommitVolume}
+        />
       )}
 
       <div

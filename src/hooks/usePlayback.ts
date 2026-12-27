@@ -124,6 +124,10 @@ export function usePlayback({
     [playFrom]
   );
 
+  const setClipVolume = useCallback((clipId: string, gain: number, muted: boolean) => {
+    engineRef.current?.setClipVolume(clipId, gain, muted);
+  }, []);
+
   return {
     playheadTime,
     playheadRef,
@@ -141,5 +145,6 @@ export function usePlayback({
     seek,
     skipBy,
     startLoopRange,
+    setClipVolume,
   };
 }

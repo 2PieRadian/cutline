@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeftRight, SlidersHorizontal, VolumeX } from 'lucide-react';
 import { CLIP_PALETTE, COLOR_CYCLE } from '../../constants/studio';
 import type { AudioClip } from '../../types/audio';
+import { formatGainDb } from '../../utils/formatters';
 
 interface ClipInspectorProps {
   hasAudio: boolean;
@@ -77,9 +78,11 @@ export const ClipInspector: React.FC<ClipInspectorProps> = ({
             type="button"
             className="inspector-value inspector-reset-link"
             title="Click to reset to original 100%"
-            onClick={() => onUpdateSelectedClip((c) => ({ ...c, gain: 1 }), true)}
+            onClick={() => onUpdateSelectedClip((c) => ({ ...c, gain: 1, muted: false }), true)}
           >
-            {Math.round(selectedClip.gain * 100)}%
+            {selectedClip.muted
+              ? 'Muted'
+              : `${Math.round(selectedClip.gain * 100)}% (${formatGainDb(selectedClip.gain)})`}
           </button>
         </label>
         <input

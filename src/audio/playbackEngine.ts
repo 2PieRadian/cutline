@@ -6,8 +6,10 @@ export interface MeterLevels {
 }
 
 interface ScheduledNode {
+  clipId: string;
   source: AudioBufferSourceNode;
-  gain: GainNode;
+  fadeGain: GainNode;
+  volumeGain: GainNode;
 }
 
 export class TimelinePlaybackEngine {
@@ -106,6 +108,24 @@ export class TimelinePlaybackEngine {
     this.playbackRate = rate;
   }
 
+  /**
+   * Adjusts an individual part's live volume or mute state immediately during playback
+   * without restarting audio or disturbing its fade-in/fade-out envelope.
+   */
+  public setClipVolume(clipId: string, gain: number, muted: boolean): void {
+    this.lastClips = this.lastClips.map((c) =>
+      c.id === clipId ? { ...c, gain, muted } : c
+    );
+    if (!this.ctx || !this.isPlaying) return;
+
+    const target = muted ? 0 : Math.max(0, Math.min(2, gain));
+    for (const item of this.activeNodes) {
+      if (item.clipId === clipId) {
+        item.volumeGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.015);
+      }
+    }
+  }
+
   public async play(
     fromTime: number,
     clips: AudioClip[],
@@ -151,7 +171,7 @@ export class TimelinePlaybackEngine {
     if (!ctx || !master) return;
 
     for (const clip of clips) {
-      if (clip.muted || clip.duration <= 0) continue;
+      if (clip.duration <= 0) continue;
       const src = sources[clip.sourceId];
       if (!src) continue;
 
@@ -177,21 +197,21 @@ export class TimelinePlaybackEngine {
       node.buffer = buffer;
       node.playbackRate.value = this.playbackRate;
 
-      const gainNode = ctx.createGain();
-      const targetGain = Math.max(0.0001, clip.gain);
+      // Dedicated fade envelope node (0..1) so live volume adjustments never disrupt fades
+      const fadeGain = ctx.createGain();
+      const volumeGain = ctx.createGain();
+      volumeGain.gain.setValueAtTime(clip.muted ? 0 : Math.max(0, clip.gain), when);
 
-      // Apply accurate fade-in & fade-out gain curves
       const fadeInEnd = clip.startTime + clip.fadeIn;
       const fadeOutStart = clipEnd - clip.fadeOut;
 
       if (clip.fadeIn > 0.005 && playStartOnTimeline < fadeInEnd) {
         const progress = (playStartOnTimeline - clip.startTime) / clip.fadeIn;
-        const startGain = Math.max(0.0001, targetGain * progress);
         const fadeInEndCtx = baseContextTime + (fadeInEnd - fromTime) / this.playbackRate;
-        gainNode.gain.setValueAtTime(startGain, when);
-        gainNode.gain.linearRampToValueAtTime(targetGain, fadeInEndCtx);
+        fadeGain.gain.setValueAtTime(Math.max(0.0001, progress), when);
+        fadeGain.gain.linearRampToValueAtTime(1, fadeInEndCtx);
       } else {
-        gainNode.gain.setValueAtTime(targetGain, when);
+        fadeGain.gain.setValueAtTime(1, when);
       }
 
       if (clip.fadeOut > 0.005 && playEndOnTimeline > fadeOutStart) {
@@ -201,17 +221,17 @@ export class TimelinePlaybackEngine {
         const fadeOutEndCtx = baseContextTime + (playEndOnTimeline - fromTime) / this.playbackRate;
 
         const progressAtStart = (fadeOutStartTimeline - fadeOutStart) / clip.fadeOut;
-        const startOutGain = Math.max(0.0001, targetGain * (1 - progressAtStart));
-        gainNode.gain.setValueAtTime(startOutGain, fadeOutStartCtx);
-        gainNode.gain.linearRampToValueAtTime(0.0001, fadeOutEndCtx);
+        fadeGain.gain.setValueAtTime(Math.max(0.0001, 1 - progressAtStart), fadeOutStartCtx);
+        fadeGain.gain.linearRampToValueAtTime(0.0001, fadeOutEndCtx);
       }
 
-      node.connect(gainNode);
-      gainNode.connect(master);
+      node.connect(fadeGain);
+      fadeGain.connect(volumeGain);
+      volumeGain.connect(master);
 
       try {
         node.start(when, bufferOffset, playDuration);
-        this.activeNodes.push({ source: node, gain: gainNode });
+        this.activeNodes.push({ clipId: clip.id, source: node, fadeGain, volumeGain });
       } catch {
         // Ignore out-of-range scheduling edge cases
       }
@@ -276,7 +296,8 @@ export class TimelinePlaybackEngine {
       try {
         item.source.stop(0);
         item.source.disconnect();
-        item.gain.disconnect();
+        item.fadeGain.disconnect();
+        item.volumeGain.disconnect();
       } catch {
         // Already ended
       }

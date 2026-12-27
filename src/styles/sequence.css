@@ -78,6 +78,16 @@
   color: var(--ink-muted);
 }
 
+.sequence-vol-tag {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--accent-cobalt);
+  background: var(--accent-cobalt-soft);
+  padding: 1px 5px;
+  border-radius: var(--radius-xs);
+}
+
 .sequence-arrows {
   display: inline-flex;
   align-items: center;

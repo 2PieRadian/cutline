@@ -20,6 +20,8 @@ interface WaveformTimelineProps {
   onSelectClip: (clipId: string | null) => void;
   onSeek: (time: number) => void;
   onUpdateClip: (clipId: string, updater: (clip: AudioClip) => AudioClip, commitHistory?: boolean) => void;
+  onClipVolumeChange: (clipId: string, gain: number, commitHistory: boolean) => void;
+  onClipMuteToggle: (clipId: string) => void;
   onCommitClipSnapshot: () => void;
   onSelectionChange: (range: TimeRange | null) => void;
   onKeepSelection: () => void;
@@ -73,6 +75,8 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
   onSelectClip,
   onSeek,
   onUpdateClip,
+  onClipVolumeChange,
+  onClipMuteToggle,
   onCommitClipSnapshot,
   onSelectionChange,
   onKeepSelection,
@@ -91,6 +95,21 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
   const [scrollLeft, setScrollLeft] = useState(0);
   const [snapGuideTime, setSnapGuideTime] = useState<number | null>(null);
   const [activeDragClipId, setActiveDragClipId] = useState<string | null>(null);
+  const [openVolumeClipId, setOpenVolumeClipId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openVolumeClipId) return;
+    const closePopover = () => setOpenVolumeClipId(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closePopover();
+    };
+    window.addEventListener('mousedown', closePopover);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', closePopover);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [openVolumeClipId]);
 
   // Resolve multi-track lanes so overlapping parts always stack vertically below each other
   const { laneById, laneCount } = useMemo(
@@ -412,6 +431,14 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
                   heightPx={bounds.clipHeight}
                   pixelsPerSecond={pixelsPerSecond}
                   isSelected={clip.id === selectedClipId}
+                  isVolumeOpen={clip.id === openVolumeClipId}
+                  onToggleVolumePopover={() => {
+                    onSelectClip(clip.id);
+                    setOpenVolumeClipId((prev) => (prev === clip.id ? null : clip.id));
+                  }}
+                  onChangeGain={(gain, commit) => onClipVolumeChange(clip.id, gain, commit)}
+                  onToggleMute={() => onClipMuteToggle(clip.id)}
+                  onCommitVolume={onCommitClipSnapshot}
                   onBodyMouseDown={(e) => handleClipBodyMouseDown(e, clip)}
                   onTrimLeftMouseDown={(e) => {
                     e.stopPropagation();

@@ -42,6 +42,13 @@ export function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
 }
 
+export function formatGainDb(gain: number): string {
+  if (gain <= 0.0005) return '-∞ dB';
+  const db = 20 * Math.log10(gain);
+  if (Math.abs(db) < 0.05) return '0.0 dB';
+  return `${db > 0 ? '+' : ''}${db.toFixed(1)} dB`;
+}
+
 export function parseTimeInput(value: string): number | null {
   const trimmed = value.trim();
   if (!trimmed) return null;

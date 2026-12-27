@@ -74,6 +74,11 @@ export const SequenceStrip: React.FC<SequenceStripProps> = ({
               <span className="sequence-index">{idx + 1}</span>
               <span className="clip-color-dot" style={{ background: dotColor }} />
               <span className="sequence-name">{clip.name}</span>
+              {(clip.muted || Math.abs(clip.gain - 1) > 0.01) && (
+                <span className="sequence-vol-tag">
+                  {clip.muted ? 'Mute' : `${Math.round(clip.gain * 100)}%`}
+                </span>
+              )}
               <span className="sequence-dur">{formatShortTime(clip.duration)}</span>
 
               <div className="sequence-arrows" onClick={(e) => e.stopPropagation()}>

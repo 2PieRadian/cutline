@@ -251,6 +251,26 @@ export const App: React.FC = () => {
     showToast('Extracted selection as its own movable part.');
   }, [clipsRef, history, selectionRange, showToast]);
 
+  const handleClipVolumeChange = useCallback(
+    (clipId: string, gain: number, commitHistory: boolean) => {
+      const nextMuted = gain <= 0.001 ? true : false;
+      history.updateClip(clipId, (c) => ({ ...c, gain, muted: nextMuted }), commitHistory);
+      playback.setClipVolume(clipId, gain, nextMuted);
+    },
+    [history, playback]
+  );
+
+  const handleClipMuteToggle = useCallback(
+    (clipId: string) => {
+      const clip = clipsRef.current.find((c) => c.id === clipId);
+      if (!clip) return;
+      const nextMuted = !clip.muted;
+      history.updateClip(clipId, (c) => ({ ...c, muted: nextMuted }), true);
+      playback.setClipVolume(clipId, clip.gain, nextMuted);
+    },
+    [clipsRef, history, playback]
+  );
+
   const handleNormalizeSelected = useCallback(() => {
     if (!selectedClip) return;
     const src = sources[selectedClip.sourceId];
@@ -258,9 +278,10 @@ export const App: React.FC = () => {
     const peak = measureClipPeak(selectedClip, src);
     if (peak <= 0.0001) return showToast('This part is silent and cannot be normalized.');
     const gain = clamp(0.944 / peak, 0.05, 2.0);
-    history.updateClip(selectedClip.id, (c) => ({ ...c, gain }), true);
+    history.updateClip(selectedClip.id, (c) => ({ ...c, gain, muted: false }), true);
+    playback.setClipVolume(selectedClip.id, gain, false);
     showToast(`Normalized "${selectedClip.name}" to ${Math.round(gain * 100)}%.`);
-  }, [history, selectedClip, showToast, sources]);
+  }, [history, playback, selectedClip, showToast, sources]);
 
   const handleResetSelected = useCallback(() => {
     if (!selectedClip) return;
@@ -269,8 +290,9 @@ export const App: React.FC = () => {
       (c) => ({ ...c, gain: 1, fadeIn: 0, fadeOut: 0, muted: false, reversed: false }),
       true
     );
+    playback.setClipVolume(selectedClip.id, 1, false);
     showToast('Reset part volume, fades, and direction to original.');
-  }, [history, selectedClip, showToast]);
+  }, [history, playback, selectedClip, showToast]);
 
   const handleExport = useCallback(
     async (options: ExportOptions) => {
@@ -416,6 +438,8 @@ export const App: React.FC = () => {
             onSelectClip={setSelectedClipId}
             onSeek={playback.seek}
             onUpdateClip={history.updateClip}
+            onClipVolumeChange={handleClipVolumeChange}
+            onClipMuteToggle={handleClipMuteToggle}
             onCommitClipSnapshot={history.commitPendingSnapshot}
             onSelectionChange={setSelectionRange}
             onKeepSelection={handleKeepSelection}
@@ -456,7 +480,15 @@ export const App: React.FC = () => {
         onPlaybackRateChange={playback.setPlaybackRate}
         onMasterVolumeChange={playback.setMasterVolume}
         onUpdateSelectedClip={(updater, commit) => {
-          if (selectedClipId) history.updateClip(selectedClipId, updater, commit);
+          if (!selectedClipId) return;
+          const prev = clipsRef.current.find((c) => c.id === selectedClipId);
+          history.updateClip(selectedClipId, updater, commit);
+          if (prev) {
+            const next = updater(prev);
+            if (next.gain !== prev.gain || next.muted !== prev.muted) {
+              playback.setClipVolume(selectedClipId, next.gain, next.muted);
+            }
+          }
         }}
         onCommitClipChange={history.commitPendingSnapshot}
         onNormalizeSelectedClip={handleNormalizeSelected}
