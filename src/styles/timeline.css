@@ -11,8 +11,7 @@
 
 .timeline-scroll {
   flex: 1;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: auto;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -20,7 +19,6 @@
 
 .timeline-inner {
   position: relative;
-  height: 100%;
   min-width: 100%;
   display: flex;
   flex-direction: column;
@@ -31,7 +29,9 @@
   min-height: 32px;
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 22;
   cursor: pointer;
 }
 
@@ -63,12 +63,22 @@
   pointer-events: none;
 }
 
+/* Multi-track Lane Labels */
+.track-lane-badge {
+  position: absolute;
+  left: 10px;
+  z-index: 15;
+  pointer-events: none;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  line-height: 1;
+}
+
 /* Clip Overlay Cards */
 .clip-box {
   position: absolute;
-  top: 22px;
-  bottom: 22px;
-  border-radius: var(--radius-lg);
+  border-radius: 10px;
   border: 1.5px solid var(--clip-border, var(--border-strong));
   background: transparent;
   cursor: grab;
@@ -276,15 +286,14 @@
   width: 2px;
   background: var(--accent-vermilion);
   pointer-events: none;
-  z-index: 20;
+  z-index: 24;
   transform: translateX(-1px);
 }
 
 .playhead-head {
-  position: absolute;
+  position: sticky;
   top: 0;
-  left: 50%;
-  transform: translateX(-50%);
+  margin-left: -5px;
   width: 12px;
   height: 14px;
   background: var(--accent-vermilion);

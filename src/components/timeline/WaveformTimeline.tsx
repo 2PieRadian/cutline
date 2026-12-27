@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MIN_CLIP_DURATION, TIMELINE_LEFT_PADDING_PX } from '../../constants/studio';
 import type { AudioClip, SourceAudioFile, TimeRange, ToolMode } from '../../types/audio';
 import { clamp } from '../../utils/formatters';
+import { computeClipLanes, getLaneGeometry } from '../../utils/laneLayout';
 import { drawTimeRuler, drawWaveforms, pixelToTime, timeToPixel } from './canvasRenderer';
 import { ClipBlock } from './ClipBlock';
 import { SelectionBar } from './SelectionBar';
@@ -29,9 +30,31 @@ interface WaveformTimelineProps {
 }
 
 type DragAction =
-  | { type: 'move'; clipId: string; startClientX: number; initialStartTime: number; clipDuration: number }
-  | { type: 'trim-left'; clipId: string; startClientX: number; initialStartTime: number; initialSourceStart: number; initialDuration: number }
-  | { type: 'trim-right'; clipId: string; startClientX: number; initialSourceStart: number; initialDuration: number; sourceDuration: number }
+  | {
+      type: 'move';
+      clipId: string;
+      startClientX: number;
+      startClientY: number;
+      initialStartTime: number;
+      initialLane: number;
+      clipDuration: number;
+    }
+  | {
+      type: 'trim-left';
+      clipId: string;
+      startClientX: number;
+      initialStartTime: number;
+      initialSourceStart: number;
+      initialDuration: number;
+    }
+  | {
+      type: 'trim-right';
+      clipId: string;
+      startClientX: number;
+      initialSourceStart: number;
+      initialDuration: number;
+      sourceDuration: number;
+    }
   | { type: 'fade-in'; clipId: string; startClientX: number; initialFadeIn: number; clipDuration: number }
   | { type: 'fade-out'; clipId: string; startClientX: number; initialFadeOut: number; clipDuration: number }
   | { type: 'range'; anchorTime: number }
@@ -59,15 +82,33 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
   onWheelZoom,
 }) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const trackRef = useRef<HTMLDivElement | null>(null);
   const rulerCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const waveCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const dragRef = useRef<DragAction | null>(null);
 
   const [viewportWidth, setViewportWidth] = useState(960);
-  const [trackHeight, setTrackHeight] = useState(280);
+  const [viewportHeight, setViewportHeight] = useState(312);
   const [scrollLeft, setScrollLeft] = useState(0);
   const [snapGuideTime, setSnapGuideTime] = useState<number | null>(null);
+  const [activeDragClipId, setActiveDragClipId] = useState<string | null>(null);
+
+  // Resolve multi-track lanes so overlapping parts always stack vertically below each other
+  const { laneById, laneCount } = useMemo(
+    () => computeClipLanes(clips, activeDragClipId),
+    [clips, activeDragClipId]
+  );
+
+  const laneByIdRef = useRef(laneById);
+  laneByIdRef.current = laneById;
+
+  const viewportTrackHeight = Math.max(160, viewportHeight - 32);
+  const laneGeometry = useMemo(
+    () => getLaneGeometry(laneCount, viewportTrackHeight),
+    [laneCount, viewportTrackHeight]
+  );
+
+  const laneHeightRef = useRef(laneGeometry.laneHeight);
+  laneHeightRef.current = laneGeometry.laneHeight;
 
   const timelineDuration = Math.max(totalDuration + 4, 12);
   const contentWidth = Math.max(
@@ -77,18 +118,16 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
 
   useEffect(() => {
     const el = scrollRef.current;
-    const trackEl = trackRef.current;
-    if (!el || !trackEl) return;
+    if (!el) return;
 
     const updateSize = () => {
       setViewportWidth(el.clientWidth);
-      setTrackHeight(trackEl.clientHeight);
+      setViewportHeight(el.clientHeight);
     };
     updateSize();
 
     const observer = new ResizeObserver(updateSize);
     observer.observe(el);
-    observer.observe(trackEl);
     return () => observer.disconnect();
   }, []);
 
@@ -100,9 +139,18 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
 
   useEffect(() => {
     if (waveCanvasRef.current) {
-      drawWaveforms(waveCanvasRef.current, clips, sources, viewportWidth, trackHeight, scrollLeft, pixelsPerSecond);
+      drawWaveforms(
+        waveCanvasRef.current,
+        clips,
+        sources,
+        laneById,
+        laneGeometry,
+        viewportWidth,
+        scrollLeft,
+        pixelsPerSecond
+      );
     }
-  }, [clips, pixelsPerSecond, scrollLeft, sources, trackHeight, viewportWidth]);
+  }, [clips, laneById, laneGeometry, pixelsPerSecond, scrollLeft, sources, viewportWidth]);
 
   const applySnap = useCallback(
     (candidateTime: number, excludeClipId: string, clipDuration: number) => {
@@ -170,8 +218,12 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
       if (drag.type === 'move') {
         const rawStart = Math.max(0, drag.initialStartTime + deltaSec);
         const { time, snappedTo } = applySnap(rawStart, drag.clipId, drag.clipDuration);
+        const laneStep = Math.max(76, laneHeightRef.current * 0.72);
+        const laneDelta = Math.round((e.clientY - drag.startClientY) / laneStep);
+        const desiredLane = Math.max(0, drag.initialLane + laneDelta);
+
         setSnapGuideTime(snappedTo);
-        onUpdateClip(drag.clipId, (c) => ({ ...c, startTime: time }), false);
+        onUpdateClip(drag.clipId, (c) => ({ ...c, startTime: time, lane: desiredLane }), false);
       } else if (drag.type === 'trim-left') {
         const clampedDelta = clamp(deltaSec, -drag.initialSourceStart, drag.initialDuration - MIN_CLIP_DURATION);
         const rawStart = Math.max(0, drag.initialStartTime + clampedDelta);
@@ -215,8 +267,18 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
     const handleMouseUp = () => {
       const drag = dragRef.current;
       if (!drag) return;
+
+      // Persist resolved anti-overlap lane so clip remains calmly where it landed
+      if (drag.type === 'move' || drag.type === 'trim-left' || drag.type === 'trim-right') {
+        const resolvedLane = laneByIdRef.current.get(drag.clipId);
+        if (typeof resolvedLane === 'number') {
+          onUpdateClip(drag.clipId, (c) => ({ ...c, lane: resolvedLane }), false);
+        }
+      }
+
       const shouldCommit = drag.type !== 'scrub' && drag.type !== 'range';
       dragRef.current = null;
+      setActiveDragClipId(null);
       setSnapGuideTime(null);
       if (shouldCommit) onCommitClipSnapshot();
     };
@@ -262,13 +324,17 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
       return;
     }
 
+    const currentLane = laneById.get(clip.id) ?? clip.lane ?? 0;
     onSelectClip(clip.id);
     onSeek(t);
+    setActiveDragClipId(clip.id);
     dragRef.current = {
       type: 'move',
       clipId: clip.id,
       startClientX: e.clientX,
+      startClientY: e.clientY,
       initialStartTime: clip.startTime,
+      initialLane: currentLane,
       clipDuration: clip.duration,
     };
   };
@@ -286,7 +352,13 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
           }
         }}
       >
-        <div className="timeline-inner" style={{ width: `${contentWidth}px` }}>
+        <div
+          className="timeline-inner"
+          style={{
+            width: `${contentWidth}px`,
+            minHeight: `${laneGeometry.totalTrackHeight + 32}px`,
+          }}
+        >
           <div className="timeline-ruler" onMouseDown={handleRulerMouseDown}>
             <canvas
               ref={rulerCanvasRef}
@@ -296,8 +368,8 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
           </div>
 
           <div
-            ref={trackRef}
             className={`timeline-track-area ${toolMode === 'range' ? 'mode-range' : ''}`}
+            style={{ height: `${laneGeometry.totalTrackHeight}px` }}
             onMouseDown={handleTrackMouseDown}
           >
             <canvas
@@ -306,21 +378,45 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
               style={{ transform: `translate3d(${scrollLeft}px, 0, 0)` }}
             />
 
+            {/* Track lane labels when multiple tracks are active */}
+            {laneCount > 1 &&
+              Array.from({ length: laneCount }, (_, laneIdx) => {
+                const bounds = laneGeometry.getLaneBounds(laneIdx);
+                return (
+                  <div
+                    key={laneIdx}
+                    className="track-lane-badge"
+                    style={{
+                      top: `${bounds.top + 6}px`,
+                      transform: `translate3d(${scrollLeft}px, 0, 0)`,
+                    }}
+                  >
+                    Track {laneIdx + 1}
+                  </div>
+                );
+              })}
+
             {clips.map((clip) => {
               const src = sources[clip.sourceId];
               if (!src) return null;
+              const laneIdx = laneById.get(clip.id) ?? 0;
+              const bounds = laneGeometry.getLaneBounds(laneIdx);
+
               return (
                 <ClipBlock
                   key={clip.id}
                   clip={clip}
                   leftPx={timeToPixel(clip.startTime, pixelsPerSecond)}
                   widthPx={Math.max(8, clip.duration * pixelsPerSecond)}
+                  topPx={bounds.clipTop}
+                  heightPx={bounds.clipHeight}
                   pixelsPerSecond={pixelsPerSecond}
                   isSelected={clip.id === selectedClipId}
                   onBodyMouseDown={(e) => handleClipBodyMouseDown(e, clip)}
                   onTrimLeftMouseDown={(e) => {
                     e.stopPropagation();
                     onSelectClip(clip.id);
+                    setActiveDragClipId(clip.id);
                     dragRef.current = {
                       type: 'trim-left',
                       clipId: clip.id,
@@ -333,6 +429,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
                   onTrimRightMouseDown={(e) => {
                     e.stopPropagation();
                     onSelectClip(clip.id);
+                    setActiveDragClipId(clip.id);
                     dragRef.current = {
                       type: 'trim-right',
                       clipId: clip.id,

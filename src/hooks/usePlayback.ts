@@ -62,7 +62,11 @@ export function usePlayback({
   }, [masterVolume]);
 
   const stop = useCallback(() => {
-    engineRef.current?.stop();
+    const pausedTime = engineRef.current?.stop();
+    if (typeof pausedTime === 'number') {
+      playheadRef.current = pausedTime;
+      setPlayheadTime(pausedTime);
+    }
     setIsPlaying(false);
     setMeterLevels({ left: 0, right: 0 });
   }, []);

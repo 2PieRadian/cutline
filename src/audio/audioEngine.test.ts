@@ -12,6 +12,8 @@ import {
   reorderClipsInSequence,
   splitClipAtTime,
 } from '../utils/clipOperations';
+import { computeClipLanes } from '../utils/laneLayout';
+import { TimelinePlaybackEngine } from './playbackEngine';
 import type { AudioClip, SourceAudioFile } from '../types/audio';
 
 function makeSyntheticMp3Buffer(frameCount: number): ArrayBuffer {
@@ -261,5 +263,74 @@ describe('Lossless Audio Modules & Clip Operations', () => {
     expect(outBytes.length).toBe(20 * 417);
     expect(outBytes[10]).toBe(10);
     expect(outBytes[10 * 417 + 10]).toBe(0);
+  });
+
+  it('stacks overlapping clips into separate track lanes without UI overlap', () => {
+    const mk = (id: string, startTime: number, duration: number, lane = 0): AudioClip => ({
+      id,
+      sourceId: 'src1',
+      name: id,
+      startTime,
+      sourceStart: 0,
+      duration,
+      gain: 1,
+      fadeIn: 0,
+      fadeOut: 0,
+      muted: false,
+      reversed: false,
+      color: 'cobalt',
+      lane,
+    });
+
+    // Two overlapping clips: dragged clip 'b' must drop to lane 1 while stationary 'a' stays on lane 0
+    const two = computeClipLanes([mk('a', 0, 5, 0), mk('b', 2, 4, 0)], 'b');
+    expect(two.laneCount).toBe(2);
+    expect(two.laneById.get('a')).toBe(0);
+    expect(two.laneById.get('b')).toBe(1);
+
+    // Three mutually overlapping clips stack onto lanes 0, 1, 2
+    const three = computeClipLanes([mk('a', 0, 6, 0), mk('b', 1, 5, 0), mk('c', 2, 4, 0)], 'c');
+    expect(three.laneCount).toBe(3);
+    expect(three.laneById.get('a')).toBe(0);
+    expect(three.laneById.get('b')).toBe(1);
+    expect(three.laneById.get('c')).toBe(2);
+
+    // Non-overlapping clip 'd' shares lane 0 cleanly
+    const withNonOverlap = computeClipLanes([mk('a', 0, 4, 0), mk('d', 4, 3, 0)], 'd');
+    expect(withNonOverlap.laneCount).toBe(1);
+    expect(withNonOverlap.laneById.get('a')).toBe(0);
+    expect(withNonOverlap.laneById.get('d')).toBe(0);
+  });
+
+  it('pauses at the exact current playback time without jumping back to start offset', () => {
+    let reportedTime = -1;
+    const engine = new TimelinePlaybackEngine(
+      (t) => {
+        reportedTime = t;
+      },
+      () => {}
+    );
+
+    // Simulate active playback 3.45s into a track that started from 1.0s
+    const fakeCtx = { currentTime: 13.45 } as unknown as AudioContext;
+    const internal = engine as unknown as {
+      ctx: AudioContext;
+      isPlaying: boolean;
+      startContextTime: number;
+      startTimelineOffset: number;
+      endTimelineTime: number;
+      playbackRate: number;
+    };
+    internal.ctx = fakeCtx;
+    internal.isPlaying = true;
+    internal.startContextTime = 10.0;
+    internal.startTimelineOffset = 1.0;
+    internal.endTimelineTime = 12.0;
+    internal.playbackRate = 1;
+
+    const pausedAt = engine.stop();
+    expect(pausedAt).toBeCloseTo(4.45, 5);
+    expect(reportedTime).toBeCloseTo(4.45, 5);
+    expect(engine.getCurrentTime()).toBeCloseTo(4.45, 5);
   });
 });

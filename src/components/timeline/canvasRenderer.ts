@@ -1,6 +1,7 @@
 import { CLIP_PALETTE, TIMELINE_LEFT_PADDING_PX } from '../../constants/studio';
 import type { AudioClip, SourceAudioFile } from '../../types/audio';
 import { clamp, formatTimecode } from '../../utils/formatters';
+import type { LaneGeometry } from '../../utils/laneLayout';
 
 export function chooseTickStep(pxPerSec: number): { major: number; minor: number } {
   const candidates = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
@@ -74,13 +75,14 @@ export function drawWaveforms(
   canvas: HTMLCanvasElement,
   clips: AudioClip[],
   sources: Record<string, SourceAudioFile>,
+  laneById: Map<string, number>,
+  laneGeometry: LaneGeometry,
   viewportWidth: number,
-  trackHeight: number,
   scrollLeft: number,
   pixelsPerSecond: number
 ): void {
   const dpr = window.devicePixelRatio || 1;
-  const height = Math.max(120, trackHeight);
+  const height = laneGeometry.totalTrackHeight;
 
   canvas.width = Math.max(1, Math.floor(viewportWidth * dpr));
   canvas.height = Math.floor(height * dpr);
@@ -93,7 +95,26 @@ export function drawWaveforms(
   ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, viewportWidth, height);
 
-  // Background grid lines aligned to ruler major ticks
+  // Draw multi-track lane bands & horizontal dividers
+  if (laneGeometry.laneCount > 1) {
+    for (let lane = 0; lane < laneGeometry.laneCount; lane++) {
+      const bounds = laneGeometry.getLaneBounds(lane);
+      if (lane % 2 === 1) {
+        ctx.fillStyle = 'rgba(17, 20, 27, 0.024)';
+        ctx.fillRect(0, bounds.top, viewportWidth, bounds.height);
+      }
+      if (lane > 0) {
+        ctx.strokeStyle = 'rgba(17, 20, 27, 0.09)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, Math.round(bounds.top) + 0.5);
+        ctx.lineTo(viewportWidth, Math.round(bounds.top) + 0.5);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Vertical time grid lines aligned to ruler major ticks
   const { major } = chooseTickStep(pixelsPerSecond);
   const startSec = Math.max(0, Math.floor(pixelToTime(scrollLeft, pixelsPerSecond) / major) * major);
   const endSec = pixelToTime(scrollLeft + viewportWidth, pixelsPerSecond) + major;
@@ -110,12 +131,7 @@ export function drawWaveforms(
     }
   }
 
-  const clipTop = 22;
-  const clipBottom = height - 22;
-  const clipHeight = Math.max(40, clipBottom - clipTop);
-  const midY = clipTop + clipHeight / 2;
-  const maxAmpPx = (clipHeight - 48) / 2;
-
+  // Render each clip strictly inside its own track lane bounds
   for (const clip of clips) {
     const src = sources[clip.sourceId];
     if (!src) continue;
@@ -124,17 +140,25 @@ export function drawWaveforms(
     const xEnd = timeToPixel(clip.startTime + clip.duration, pixelsPerSecond) - scrollLeft;
     if (xEnd < -4 || xStart > viewportWidth + 4) continue;
 
+    const laneIdx = laneById.get(clip.id) ?? 0;
+    const bounds = laneGeometry.getLaneBounds(laneIdx);
+    const clipTop = bounds.clipTop;
+    const clipHeight = bounds.clipHeight;
+    const clipBottom = clipTop + clipHeight;
+    const midY = clipTop + clipHeight / 2;
+    const maxAmpPx = Math.max(12, (clipHeight - 36) / 2);
+
     const palette = CLIP_PALETTE[clip.color] ?? CLIP_PALETTE.cobalt;
     const drawW = Math.max(2, xEnd - xStart);
 
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(xStart, clipTop, drawW, clipHeight, 12);
+    ctx.roundRect(xStart, clipTop, drawW, clipHeight, 10);
     ctx.fillStyle = palette.bg;
     ctx.fill();
     ctx.clip();
 
-    // Center zero-line
+    // Center zero-crossing hairline
     ctx.strokeStyle = 'rgba(17, 20, 27, 0.08)';
     ctx.lineWidth = 1;
     ctx.beginPath();

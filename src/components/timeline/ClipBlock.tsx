@@ -7,6 +7,8 @@ interface ClipBlockProps {
   clip: AudioClip;
   leftPx: number;
   widthPx: number;
+  topPx: number;
+  heightPx: number;
   pixelsPerSecond: number;
   isSelected: boolean;
   onBodyMouseDown: (e: React.MouseEvent) => void;
@@ -20,6 +22,8 @@ export const ClipBlock: React.FC<ClipBlockProps> = ({
   clip,
   leftPx,
   widthPx,
+  topPx,
+  heightPx,
   pixelsPerSecond,
   isSelected,
   onBodyMouseDown,
@@ -38,10 +42,12 @@ export const ClipBlock: React.FC<ClipBlockProps> = ({
       style={{
         left: `${leftPx}px`,
         width: `${widthPx}px`,
+        top: `${topPx}px`,
+        height: `${heightPx}px`,
         ['--clip-border' as string]: palette.border,
       }}
       onMouseDown={onBodyMouseDown}
-      title={`${clip.name} (${formatShortTime(clip.duration)}) — drag to move, drag edges to trim`}
+      title={`${clip.name} (${formatShortTime(clip.duration)}) — drag to move horizontally or vertically across tracks, drag edges to trim`}
     >
       {widthPx > 46 && (
         <div className="clip-header">

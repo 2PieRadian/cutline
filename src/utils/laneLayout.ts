@@ -90,14 +90,15 @@ export function getLaneGeometry(laneCount: number, viewportTrackHeight: number):
   const safeCount = Math.max(1, laneCount);
   const safeViewport = Math.max(160, viewportTrackHeight);
 
-  // Single track enjoys a spacious full-stage height; multi-track stacks crisp 116px lanes
+  // Single track enjoys a spacious full-stage height; multi-track stacks crisp 128px lanes
   const laneHeight =
     safeCount === 1
       ? Math.max(160, safeViewport)
-      : Math.max(112, Math.floor(Math.min(148, safeViewport / safeCount)));
+      : Math.max(124, Math.floor(Math.min(156, safeViewport / safeCount)));
 
   const totalTrackHeight = Math.max(safeViewport, safeCount * laneHeight);
-  const verticalPad = safeCount === 1 ? 20 : 10;
+  const topPad = safeCount === 1 ? 20 : 24;
+  const bottomPad = safeCount === 1 ? 20 : 10;
 
   return {
     laneCount: safeCount,
@@ -108,8 +109,8 @@ export function getLaneGeometry(laneCount: number, viewportTrackHeight: number):
       return {
         top,
         height: laneHeight,
-        clipTop: top + verticalPad,
-        clipHeight: Math.max(48, laneHeight - verticalPad * 2),
+        clipTop: top + topPad,
+        clipHeight: Math.max(52, laneHeight - topPad - bottomPad),
       };
     },
   };
