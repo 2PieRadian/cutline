@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MIN_CLIP_DURATION, TIMELINE_LEFT_PADDING_PX } from '../../constants/studio';
+import { useTimelineAutoScroll } from '../../hooks/useTimelineAutoScroll';
 import type { AudioClip, SourceAudioFile, TimeRange, ToolMode } from '../../types/audio';
 import { clamp } from '../../utils/formatters';
 import { computeClipLanes, getLaneGeometry } from '../../utils/laneLayout';
@@ -35,32 +36,35 @@ interface WaveformTimelineProps {
 
 type DragAction =
   | {
-      type: 'move';
-      clipId: string;
-      startClientX: number;
-      startClientY: number;
-      initialStartTime: number;
-      initialLane: number;
-      clipDuration: number;
-    }
+    type: 'move';
+    clipId: string;
+    startClientX: number;
+    startClientY: number;
+    startScrollLeft: number;
+    initialStartTime: number;
+    initialLane: number;
+    clipDuration: number;
+  }
   | {
-      type: 'trim-left';
-      clipId: string;
-      startClientX: number;
-      initialStartTime: number;
-      initialSourceStart: number;
-      initialDuration: number;
-    }
+    type: 'trim-left';
+    clipId: string;
+    startClientX: number;
+    startScrollLeft: number;
+    initialStartTime: number;
+    initialSourceStart: number;
+    initialDuration: number;
+  }
   | {
-      type: 'trim-right';
-      clipId: string;
-      startClientX: number;
-      initialSourceStart: number;
-      initialDuration: number;
-      sourceDuration: number;
-    }
-  | { type: 'fade-in'; clipId: string; startClientX: number; initialFadeIn: number; clipDuration: number }
-  | { type: 'fade-out'; clipId: string; startClientX: number; initialFadeOut: number; clipDuration: number }
+    type: 'trim-right';
+    clipId: string;
+    startClientX: number;
+    startScrollLeft: number;
+    initialSourceStart: number;
+    initialDuration: number;
+    sourceDuration: number;
+  }
+  | { type: 'fade-in'; clipId: string; startClientX: number; startScrollLeft: number; initialFadeIn: number; clipDuration: number }
+  | { type: 'fade-out'; clipId: string; startClientX: number; startScrollLeft: number; initialFadeOut: number; clipDuration: number }
   | { type: 'range'; anchorTime: number }
   | { type: 'range-edge'; fixedTime: number }
   | { type: 'scrub' };
@@ -220,19 +224,40 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
     [pixelsPerSecond]
   );
 
+  // Auto-follow playhead smoothly during active playback when zoomed in
   useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
+    if (!isPlaying || isScrubbing) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    const playheadPx = timeToPixel(playheadTime, pixelsPerSecond);
+    const rightBound = el.scrollLeft + el.clientWidth - 56;
+    const leftBound = el.scrollLeft + 24;
+
+    if (playheadPx > rightBound) {
+      const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+      const next = Math.min(maxScroll, playheadPx - el.clientWidth * 0.25);
+      el.scrollLeft = next;
+      setScrollLeft(next);
+    } else if (playheadPx < leftBound && el.scrollLeft > 0) {
+      const next = Math.max(0, playheadPx - 40);
+      el.scrollLeft = next;
+      setScrollLeft(next);
+    }
+  }, [isPlaying, isScrubbing, pixelsPerSecond, playheadTime]);
+
+  const applyDragPointer = useCallback(
+    (clientX: number, clientY: number) => {
       const drag = dragRef.current;
       if (!drag) return;
 
       if (drag.type === 'scrub') {
         setIsScrubbing(true);
-        onSeek(clientXToTime(e.clientX));
+        onSeek(clientXToTime(clientX));
         return;
       }
 
       if (drag.type === 'range') {
-        const currentT = clientXToTime(e.clientX);
+        const currentT = clientXToTime(clientX);
         const start = Math.min(drag.anchorTime, currentT);
         const end = Math.max(drag.anchorTime, currentT);
         onSelectionChange(end - start > 0.02 ? { start, end } : null);
@@ -240,7 +265,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
       }
 
       if (drag.type === 'range-edge') {
-        const rawT = clientXToTime(e.clientX);
+        const rawT = clientXToTime(clientX);
         const { time: snappedT, snappedTo } = applySnap(rawT, '', 0);
         setSnapGuideTime(snappedTo);
         const start = Math.min(drag.fixedTime, snappedT);
@@ -253,19 +278,25 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
         return;
       }
 
-      const deltaSec = (e.clientX - drag.startClientX) / pixelsPerSecond;
+      const currentScroll = scrollRef.current?.scrollLeft ?? 0;
+      const deltaPx = clientX - drag.startClientX + (currentScroll - drag.startScrollLeft);
+      const deltaSec = deltaPx / pixelsPerSecond;
 
       if (drag.type === 'move') {
         const rawStart = Math.max(0, drag.initialStartTime + deltaSec);
         const { time, snappedTo } = applySnap(rawStart, drag.clipId, drag.clipDuration);
         const laneStep = Math.max(76, laneHeightRef.current * 0.72);
-        const laneDelta = Math.round((e.clientY - drag.startClientY) / laneStep);
+        const laneDelta = Math.round((clientY - drag.startClientY) / laneStep);
         const desiredLane = Math.max(0, drag.initialLane + laneDelta);
 
         setSnapGuideTime(snappedTo);
         onUpdateClip(drag.clipId, (c) => ({ ...c, startTime: time, lane: desiredLane }), false);
       } else if (drag.type === 'trim-left') {
-        const clampedDelta = clamp(deltaSec, -drag.initialSourceStart, drag.initialDuration - MIN_CLIP_DURATION);
+        const clampedDelta = clamp(
+          deltaSec,
+          -drag.initialSourceStart,
+          drag.initialDuration - MIN_CLIP_DURATION
+        );
         const rawStart = Math.max(0, drag.initialStartTime + clampedDelta);
         const actualDelta = rawStart - drag.initialStartTime;
         const nextDur = Math.max(MIN_CLIP_DURATION, drag.initialDuration - actualDelta);
@@ -302,11 +333,29 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
         const nextFade = clamp(drag.initialFadeOut - deltaSec, 0, drag.clipDuration / 2);
         onUpdateClip(drag.clipId, (c) => ({ ...c, fadeOut: nextFade }), false);
       }
+    },
+    [applySnap, clientXToTime, onSeek, onSelectionChange, onUpdateClip, pixelsPerSecond]
+  );
+
+  const { updatePointer: updateAutoScrollPointer, stopAutoScroll } = useTimelineAutoScroll({
+    scrollRef,
+    isDragActive: () => dragRef.current !== null,
+    onScrollUpdate: setScrollLeft,
+    onPointerTick: applyDragPointer,
+  });
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!dragRef.current) return;
+      applyDragPointer(e.clientX, e.clientY);
+      updateAutoScrollPointer(e.clientX, e.clientY);
     };
 
     const handleMouseUp = () => {
       const drag = dragRef.current;
       if (!drag) return;
+
+      stopAutoScroll();
 
       // Persist resolved anti-overlap lane so clip remains calmly where it landed
       if (drag.type === 'move' || drag.type === 'trim-left' || drag.type === 'trim-right') {
@@ -332,12 +381,19 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [applySnap, clientXToTime, onCommitClipSnapshot, onSeek, onSelectionChange, onUpdateClip, pixelsPerSecond]);
+  }, [
+    applyDragPointer,
+    onCommitClipSnapshot,
+    onUpdateClip,
+    stopAutoScroll,
+    updateAutoScrollPointer,
+  ]);
 
   const handleRulerMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0) return;
     onSeek(clientXToTime(e.clientX));
     dragRef.current = { type: 'scrub' };
+    updateAutoScrollPointer(e.clientX, e.clientY);
   };
 
   const handleTrackMouseDown = (e: React.MouseEvent) => {
@@ -347,12 +403,14 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
       onSeek(t);
       onSelectionChange(null);
       dragRef.current = { type: 'range', anchorTime: t };
+      updateAutoScrollPointer(e.clientX, e.clientY);
       return;
     }
     onSelectClip(null);
     onSelectionChange(null);
     onSeek(t);
     dragRef.current = { type: 'scrub' };
+    updateAutoScrollPointer(e.clientX, e.clientY);
   };
 
   const handleClipBodyMouseDown = (e: React.MouseEvent, clip: AudioClip) => {
@@ -364,6 +422,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
       onSeek(t);
       onSelectionChange(null);
       dragRef.current = { type: 'range', anchorTime: t };
+      updateAutoScrollPointer(e.clientX, e.clientY);
       return;
     }
 
@@ -376,10 +435,12 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
       clipId: clip.id,
       startClientX: e.clientX,
       startClientY: e.clientY,
+      startScrollLeft: scrollRef.current?.scrollLeft ?? 0,
       initialStartTime: clip.startTime,
       initialLane: currentLane,
       clipDuration: clip.duration,
     };
+    updateAutoScrollPointer(e.clientX, e.clientY);
   };
 
   return (
@@ -472,10 +533,12 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
                       type: 'trim-left',
                       clipId: clip.id,
                       startClientX: e.clientX,
+                      startScrollLeft: scrollRef.current?.scrollLeft ?? 0,
                       initialStartTime: clip.startTime,
                       initialSourceStart: clip.sourceStart,
                       initialDuration: clip.duration,
                     };
+                    updateAutoScrollPointer(e.clientX, e.clientY);
                   }}
                   onTrimRightMouseDown={(e) => {
                     e.stopPropagation();
@@ -485,10 +548,12 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
                       type: 'trim-right',
                       clipId: clip.id,
                       startClientX: e.clientX,
+                      startScrollLeft: scrollRef.current?.scrollLeft ?? 0,
                       initialSourceStart: clip.sourceStart,
                       initialDuration: clip.duration,
                       sourceDuration: src.duration,
                     };
+                    updateAutoScrollPointer(e.clientX, e.clientY);
                   }}
                   onFadeInMouseDown={(e) => {
                     e.stopPropagation();
@@ -497,6 +562,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
                       type: 'fade-in',
                       clipId: clip.id,
                       startClientX: e.clientX,
+                      startScrollLeft: scrollRef.current?.scrollLeft ?? 0,
                       initialFadeIn: clip.fadeIn,
                       clipDuration: clip.duration,
                     };
@@ -508,6 +574,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
                       type: 'fade-out',
                       clipId: clip.id,
                       startClientX: e.clientX,
+                      startScrollLeft: scrollRef.current?.scrollLeft ?? 0,
                       initialFadeOut: clip.fadeOut,
                       clipDuration: clip.duration,
                     };
@@ -525,12 +592,14 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
                 e.stopPropagation();
                 setIsDraggingRangeEdge(true);
                 dragRef.current = { type: 'range-edge', fixedTime: fixedEnd };
+                updateAutoScrollPointer(e.clientX, e.clientY);
               }}
               onEndHandleMouseDown={(e, fixedStart) => {
                 if (e.button !== 0) return;
                 e.stopPropagation();
                 setIsDraggingRangeEdge(true);
                 dragRef.current = { type: 'range-edge', fixedTime: fixedStart };
+                updateAutoScrollPointer(e.clientX, e.clientY);
               }}
             />
 
