@@ -6,6 +6,7 @@ import { computeClipLanes, getLaneGeometry } from '../../utils/laneLayout';
 import { drawTimeRuler, drawWaveforms, pixelToTime, timeToPixel } from './canvasRenderer';
 import { ClipBlock } from './ClipBlock';
 import { SelectionBar } from './SelectionBar';
+import { SelectionOverlay } from './SelectionOverlay';
 
 interface WaveformTimelineProps {
   clips: AudioClip[];
@@ -60,6 +61,7 @@ type DragAction =
   | { type: 'fade-in'; clipId: string; startClientX: number; initialFadeIn: number; clipDuration: number }
   | { type: 'fade-out'; clipId: string; startClientX: number; initialFadeOut: number; clipDuration: number }
   | { type: 'range'; anchorTime: number }
+  | { type: 'range-edge'; fixedTime: number }
   | { type: 'scrub' };
 
 export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
@@ -95,6 +97,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
   const [scrollLeft, setScrollLeft] = useState(0);
   const [snapGuideTime, setSnapGuideTime] = useState<number | null>(null);
   const [activeDragClipId, setActiveDragClipId] = useState<string | null>(null);
+  const [isDraggingRangeEdge, setIsDraggingRangeEdge] = useState(false);
   const [openVolumeClipId, setOpenVolumeClipId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -232,6 +235,20 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
         return;
       }
 
+      if (drag.type === 'range-edge') {
+        const rawT = clientXToTime(e.clientX);
+        const { time: snappedT, snappedTo } = applySnap(rawT, '', 0);
+        setSnapGuideTime(snappedTo);
+        const start = Math.min(drag.fixedTime, snappedT);
+        const end = Math.max(drag.fixedTime, snappedT);
+        if (end - start >= 0.02) {
+          onSelectionChange({ start, end });
+        } else {
+          onSelectionChange({ start: drag.fixedTime, end: drag.fixedTime + 0.02 });
+        }
+        return;
+      }
+
       const deltaSec = (e.clientX - drag.startClientX) / pixelsPerSecond;
 
       if (drag.type === 'move') {
@@ -295,9 +312,11 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
         }
       }
 
-      const shouldCommit = drag.type !== 'scrub' && drag.type !== 'range';
+      const shouldCommit =
+        drag.type !== 'scrub' && drag.type !== 'range' && drag.type !== 'range-edge';
       dragRef.current = null;
       setActiveDragClipId(null);
+      setIsDraggingRangeEdge(false);
       setSnapGuideTime(null);
       if (shouldCommit) onCommitClipSnapshot();
     };
@@ -493,11 +512,22 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
             })}
 
             {selectionRange && (
-              <div
-                className="selection-overlay"
-                style={{
-                  left: `${timeToPixel(selectionRange.start, pixelsPerSecond)}px`,
-                  width: `${Math.max(2, (selectionRange.end - selectionRange.start) * pixelsPerSecond)}px`,
+              <SelectionOverlay
+                range={selectionRange}
+                leftPx={timeToPixel(selectionRange.start, pixelsPerSecond)}
+                widthPx={(selectionRange.end - selectionRange.start) * pixelsPerSecond}
+                isDraggingEdge={isDraggingRangeEdge}
+                onStartHandleMouseDown={(e) => {
+                  if (e.button !== 0) return;
+                  e.stopPropagation();
+                  setIsDraggingRangeEdge(true);
+                  dragRef.current = { type: 'range-edge', fixedTime: selectionRange.end };
+                }}
+                onEndHandleMouseDown={(e) => {
+                  if (e.button !== 0) return;
+                  e.stopPropagation();
+                  setIsDraggingRangeEdge(true);
+                  dragRef.current = { type: 'range-edge', fixedTime: selectionRange.start };
                 }}
               />
             )}

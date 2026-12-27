@@ -346,7 +346,7 @@
   transform: scale(1.15);
 }
 
-/* Range Selection Overlay & Floating Action Bar */
+/* Range Selection Overlay & Draggable Boundary Handles */
 .selection-overlay {
   position: absolute;
   top: 0;
@@ -355,7 +355,73 @@
   border-left: 2px solid var(--accent-cobalt);
   border-right: 2px solid var(--accent-cobalt);
   pointer-events: none;
-  z-index: 12;
+  z-index: 16;
+}
+
+.selection-edge-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 16px;
+  cursor: ew-resize;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 18;
+}
+
+.selection-edge-start {
+  left: -9px;
+}
+
+.selection-edge-end {
+  right: -9px;
+}
+
+.selection-edge-grip {
+  width: 6px;
+  height: 36px;
+  border-radius: 3px;
+  background: var(--accent-cobalt);
+  border: 1.5px solid var(--bg-surface);
+  box-shadow: 0 1px 4px rgba(17, 20, 27, 0.18);
+  transition: transform 100ms ease, background-color 100ms ease;
+}
+
+.selection-edge-handle:hover .selection-edge-grip,
+.selection-overlay.is-dragging .selection-edge-grip {
+  transform: scaleY(1.15);
+  background: var(--accent-cobalt-hover);
+}
+
+.selection-edge-time {
+  position: absolute;
+  top: 6px;
+  padding: 2px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--accent-cobalt);
+  color: var(--ink-on-dark);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 100ms ease;
+  box-shadow: 0 2px 6px rgba(17, 20, 27, 0.15);
+}
+
+.selection-edge-start .selection-edge-time {
+  right: 12px;
+}
+
+.selection-edge-end .selection-edge-time {
+  left: 12px;
+}
+
+.selection-edge-handle:hover .selection-edge-time,
+.selection-overlay.is-dragging .selection-edge-time {
+  opacity: 1;
 }
 
 .selection-floating-bar {
