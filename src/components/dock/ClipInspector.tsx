@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowLeftRight, SlidersHorizontal, VolumeX } from 'lucide-react';
 import { CLIP_PALETTE, COLOR_CYCLE } from '../../constants/studio';
+import { useAnimatedVisibility } from '../../hooks/useAnimatedVisibility';
 import type { AudioClip } from '../../types/audio';
 import { formatGainDb } from '../../utils/formatters';
 
@@ -21,22 +22,30 @@ export const ClipInspector: React.FC<ClipInspectorProps> = ({
   onNormalizeSelectedClip,
   onResetSelectedClipEdits,
 }) => {
-  if (!selectedClip) {
-    return (
-      <div className="inspector-panel">
-        <span className="inspector-empty">
-          {hasAudio
-            ? 'Click any audio part on the timeline to adjust its name, volume, fades, or direction.'
-            : 'Open an audio file to inspect and edit parts.'}
-        </span>
-      </div>
-    );
-  }
+  const [renderedClip, setRenderedClip] = useState<AudioClip | null>(selectedClip);
+  const { shouldRender, isClosing } = useAnimatedVisibility(Boolean(selectedClip), 180);
 
-  const maxFade = Math.min(5, Math.max(0.1, selectedClip.duration / 2));
+  useEffect(() => {
+    if (selectedClip) setRenderedClip(selectedClip);
+  }, [selectedClip]);
+
+  const showEmpty = !selectedClip;
+  const maxFade = renderedClip ? Math.min(5, Math.max(0.1, renderedClip.duration / 2)) : 2;
 
   return (
-    <div className="inspector-panel">
+    <div className="inspector-host">
+      {showEmpty && (
+        <div className="inspector-panel inspector-panel-empty">
+          <span className="inspector-empty">
+            {hasAudio
+              ? 'Click any audio part on the timeline to adjust its name, volume, fades, or direction.'
+              : 'Open an audio file to inspect and edit parts.'}
+          </span>
+        </div>
+      )}
+
+      {shouldRender && renderedClip && (
+        <div className={`inspector-panel inspector-panel-active ${isClosing ? 'is-closing' : ''}`}>
       <div className="inspector-field">
         <label className="inspector-label" htmlFor="clip-name-input">
           Part name
@@ -45,7 +54,7 @@ export const ClipInspector: React.FC<ClipInspectorProps> = ({
           id="clip-name-input"
           type="text"
           className="inspector-name-input"
-          value={selectedClip.name}
+          value={renderedClip.name}
           onChange={(e) => onUpdateSelectedClip((c) => ({ ...c, name: e.target.value }), false)}
           onBlur={onCommitClipChange}
         />
@@ -60,7 +69,7 @@ export const ClipInspector: React.FC<ClipInspectorProps> = ({
               <button
                 key={colorId}
                 type="button"
-                className={`color-dot-btn ${selectedClip.color === colorId ? 'is-active' : ''}`}
+                className={`color-dot-btn ${renderedClip.color === colorId ? 'is-active' : ''}`}
                 style={{ background: entry.dot }}
                 title={entry.label}
                 aria-label={entry.label}
@@ -80,9 +89,9 @@ export const ClipInspector: React.FC<ClipInspectorProps> = ({
             title="Click to reset to original 100%"
             onClick={() => onUpdateSelectedClip((c) => ({ ...c, gain: 1, muted: false }), true)}
           >
-            {selectedClip.muted
+            {renderedClip.muted
               ? 'Muted'
-              : `${Math.round(selectedClip.gain * 100)}% (${formatGainDb(selectedClip.gain)})`}
+              : `${Math.round(renderedClip.gain * 100)}% (${formatGainDb(renderedClip.gain)})`}
           </button>
         </label>
         <input
@@ -92,10 +101,14 @@ export const ClipInspector: React.FC<ClipInspectorProps> = ({
           min={0}
           max={2}
           step={0.01}
-          value={selectedClip.gain}
-          onChange={(e) =>
-            onUpdateSelectedClip((c) => ({ ...c, gain: Number(e.target.value) }), false)
-          }
+          value={renderedClip.muted ? 0 : renderedClip.gain}
+          onChange={(e) => {
+            const nextGain = Number(e.target.value);
+            onUpdateSelectedClip(
+              (c) => ({ ...c, gain: nextGain, muted: nextGain <= 0.001 }),
+              false
+            );
+          }}
           onMouseUp={onCommitClipChange}
         />
       </div>
@@ -103,7 +116,7 @@ export const ClipInspector: React.FC<ClipInspectorProps> = ({
       <div className="inspector-field">
         <label className="inspector-label" htmlFor="clip-fadein-range">
           <span>Fade in</span>
-          <span className="inspector-value">{selectedClip.fadeIn.toFixed(2)}s</span>
+          <span className="inspector-value">{renderedClip.fadeIn.toFixed(2)}s</span>
         </label>
         <input
           id="clip-fadein-range"
@@ -112,7 +125,7 @@ export const ClipInspector: React.FC<ClipInspectorProps> = ({
           min={0}
           max={maxFade}
           step={0.05}
-          value={selectedClip.fadeIn}
+          value={renderedClip.fadeIn}
           onChange={(e) =>
             onUpdateSelectedClip((c) => ({ ...c, fadeIn: Number(e.target.value) }), false)
           }
@@ -123,7 +136,7 @@ export const ClipInspector: React.FC<ClipInspectorProps> = ({
       <div className="inspector-field">
         <label className="inspector-label" htmlFor="clip-fadeout-range">
           <span>Fade out</span>
-          <span className="inspector-value">{selectedClip.fadeOut.toFixed(2)}s</span>
+          <span className="inspector-value">{renderedClip.fadeOut.toFixed(2)}s</span>
         </label>
         <input
           id="clip-fadeout-range"
@@ -132,7 +145,7 @@ export const ClipInspector: React.FC<ClipInspectorProps> = ({
           min={0}
           max={maxFade}
           step={0.05}
-          value={selectedClip.fadeOut}
+          value={renderedClip.fadeOut}
           onChange={(e) =>
             onUpdateSelectedClip((c) => ({ ...c, fadeOut: Number(e.target.value) }), false)
           }
@@ -143,17 +156,17 @@ export const ClipInspector: React.FC<ClipInspectorProps> = ({
       <div className="inspector-actions">
         <button
           type="button"
-          className={`tool-btn ${selectedClip.muted ? 'is-active' : ''}`}
+          className={`tool-btn ${renderedClip.muted ? 'is-active' : ''}`}
           onClick={() => onUpdateSelectedClip((c) => ({ ...c, muted: !c.muted }), true)}
           title="Mute or unmute this part"
         >
           <VolumeX size={15} />
-          {selectedClip.muted ? 'Unmute' : 'Mute'}
+          {renderedClip.muted ? 'Unmute' : 'Mute'}
         </button>
 
         <button
           type="button"
-          className={`tool-btn ${selectedClip.reversed ? 'is-active' : ''}`}
+          className={`tool-btn ${renderedClip.reversed ? 'is-active' : ''}`}
           onClick={() => onUpdateSelectedClip((c) => ({ ...c, reversed: !c.reversed }), true)}
           title="Play this part backwards"
         >
@@ -180,6 +193,8 @@ export const ClipInspector: React.FC<ClipInspectorProps> = ({
           Reset
         </button>
       </div>
+    </div>
+      )}
     </div>
   );
 };

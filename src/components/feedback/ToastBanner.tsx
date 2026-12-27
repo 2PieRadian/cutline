@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
+import { useAnimatedVisibility } from '../../hooks/useAnimatedVisibility';
 import type { ToastState } from '../../hooks/useToast';
 
 interface ToastBannerProps {
@@ -7,18 +8,29 @@ interface ToastBannerProps {
 }
 
 export const ToastBanner: React.FC<ToastBannerProps> = ({ toast }) => {
-  if (!toast) return null;
+  const [renderedToast, setRenderedToast] = useState<ToastState | null>(toast);
+  const { shouldRender, isClosing } = useAnimatedVisibility(Boolean(toast), 170);
+
+  useEffect(() => {
+    if (toast) setRenderedToast(toast);
+  }, [toast]);
+
+  if (!shouldRender || !renderedToast) return null;
 
   return (
     <div
       className={`toast-banner ${
-        toast.tone === 'error' ? 'is-error' : toast.tone === 'success' ? 'is-success' : ''
-      }`}
+        renderedToast.tone === 'error'
+          ? 'is-error'
+          : renderedToast.tone === 'success'
+            ? 'is-success'
+            : ''
+      } ${isClosing ? 'is-closing' : ''}`}
       role="status"
       aria-live="polite"
     >
-      {toast.tone === 'success' && <Check size={16} />}
-      <span>{toast.message}</span>
+      {renderedToast.tone === 'success' && <Check size={16} />}
+      <span>{renderedToast.message}</span>
     </div>
   );
 };

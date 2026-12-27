@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Download, ShieldCheck, X } from 'lucide-react';
 import { canExportMp3DirectStream } from '../../audio/mp3Parser';
 import { getProjectAudioSpecs } from '../../audio/timelineRenderer';
 import { estimateWavSizeBytes } from '../../audio/wavEncoder';
+import { useAnimatedVisibility } from '../../hooks/useAnimatedVisibility';
 import type {
   AudioClip,
   ExportFormat,
@@ -19,6 +20,7 @@ import {
 } from '../../utils/formatters';
 
 interface ExportModalProps {
+  isOpen: boolean;
   clips: AudioClip[];
   sources: Record<string, SourceAudioFile>;
   selectedClipId: string | null;
@@ -30,6 +32,7 @@ interface ExportModalProps {
 }
 
 export const ExportModal: React.FC<ExportModalProps> = ({
+  isOpen,
   clips,
   sources,
   selectedClipId,
@@ -39,10 +42,18 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   onClose,
   onExport,
 }) => {
+  const { shouldRender, isClosing } = useAnimatedVisibility(isOpen, 170);
   const specs = useMemo(() => getProjectAudioSpecs(clips, sources), [clips, sources]);
 
   const [scope, setScope] = useState<ExportScope>('timeline');
   const [fileName, setFileName] = useState<string>(`${defaultFileName}-edited`);
+
+  useEffect(() => {
+    if (isOpen) {
+      setFileName(`${defaultFileName}-edited`);
+      setScope('timeline');
+    }
+  }, [defaultFileName, isOpen]);
 
   const activeWindow = useMemo(() => {
     if (scope === 'selected-clip' && selectedClipId) {
@@ -73,6 +84,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   }, [mp3Check.eligible, specs.bitDepth, specs.isFloat]);
 
   const [format, setFormat] = useState<ExportFormat>(recommendedFormat);
+
+  useEffect(() => {
+    if (isOpen) setFormat(recommendedFormat);
+  }, [isOpen, recommendedFormat]);
+
   const effectiveFormat = format === 'mp3-stream' && !mp3Check.eligible ? 'wav-24' : format;
   const duration = Math.max(0, activeWindow.end - activeWindow.start);
 
@@ -86,9 +102,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     return estimateWavSizeBytes(duration, specs.sampleRate, specs.numChannels, bitDepth);
   }, [duration, effectiveFormat, sources, specs.numChannels, specs.sampleRate]);
 
+  if (!shouldRender) return null;
+
   return (
     <div
-      className="modal-backdrop"
+      className={`modal-backdrop ${isClosing ? 'is-closing' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-modal-title"

@@ -1,15 +1,20 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import { KEYBOARD_SHORTCUTS } from '../../constants/studio';
+import { useAnimatedVisibility } from '../../hooks/useAnimatedVisibility';
 
 interface ShortcutsModalProps {
+  isOpen: boolean;
   onClose: () => void;
 }
 
-export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ onClose }) => {
+export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ isOpen, onClose }) => {
+  const { shouldRender, isClosing } = useAnimatedVisibility(isOpen, 170);
+  if (!shouldRender) return null;
+
   return (
     <div
-      className="modal-backdrop"
+      className={`modal-backdrop ${isClosing ? 'is-closing' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="shortcuts-modal-title"

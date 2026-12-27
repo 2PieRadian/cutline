@@ -13,6 +13,7 @@ interface WaveformTimelineProps {
   sources: Record<string, SourceAudioFile>;
   selectedClipId: string | null;
   playheadTime: number;
+  isPlaying: boolean;
   selectionRange: TimeRange | null;
   toolMode: ToolMode;
   pixelsPerSecond: number;
@@ -69,6 +70,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
   sources,
   selectedClipId,
   playheadTime,
+  isPlaying,
   selectionRange,
   toolMode,
   pixelsPerSecond,
@@ -98,6 +100,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
   const [snapGuideTime, setSnapGuideTime] = useState<number | null>(null);
   const [activeDragClipId, setActiveDragClipId] = useState<string | null>(null);
   const [isDraggingRangeEdge, setIsDraggingRangeEdge] = useState(false);
+  const [isScrubbing, setIsScrubbing] = useState(false);
   const [openVolumeClipId, setOpenVolumeClipId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -223,6 +226,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
       if (!drag) return;
 
       if (drag.type === 'scrub') {
+        setIsScrubbing(true);
         onSeek(clientXToTime(e.clientX));
         return;
       }
@@ -317,6 +321,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
       dragRef.current = null;
       setActiveDragClipId(null);
       setIsDraggingRangeEdge(false);
+      setIsScrubbing(false);
       setSnapGuideTime(null);
       if (shouldCommit) onCommitClipSnapshot();
     };
@@ -511,26 +516,23 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
               );
             })}
 
-            {selectionRange && (
-              <SelectionOverlay
-                range={selectionRange}
-                leftPx={timeToPixel(selectionRange.start, pixelsPerSecond)}
-                widthPx={(selectionRange.end - selectionRange.start) * pixelsPerSecond}
-                isDraggingEdge={isDraggingRangeEdge}
-                onStartHandleMouseDown={(e) => {
-                  if (e.button !== 0) return;
-                  e.stopPropagation();
-                  setIsDraggingRangeEdge(true);
-                  dragRef.current = { type: 'range-edge', fixedTime: selectionRange.end };
-                }}
-                onEndHandleMouseDown={(e) => {
-                  if (e.button !== 0) return;
-                  e.stopPropagation();
-                  setIsDraggingRangeEdge(true);
-                  dragRef.current = { type: 'range-edge', fixedTime: selectionRange.start };
-                }}
-              />
-            )}
+            <SelectionOverlay
+              range={selectionRange}
+              pixelsPerSecond={pixelsPerSecond}
+              isDraggingEdge={isDraggingRangeEdge}
+              onStartHandleMouseDown={(e, fixedEnd) => {
+                if (e.button !== 0) return;
+                e.stopPropagation();
+                setIsDraggingRangeEdge(true);
+                dragRef.current = { type: 'range-edge', fixedTime: fixedEnd };
+              }}
+              onEndHandleMouseDown={(e, fixedStart) => {
+                if (e.button !== 0) return;
+                e.stopPropagation();
+                setIsDraggingRangeEdge(true);
+                dragRef.current = { type: 'range-edge', fixedTime: fixedStart };
+              }}
+            />
 
             {snapGuideTime !== null && (
               <div
@@ -541,7 +543,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
           </div>
 
           <div
-            className="playhead-line"
+            className={`playhead-line ${!isPlaying && !isScrubbing ? 'is-smooth' : ''}`}
             style={{ left: `${timeToPixel(playheadTime, pixelsPerSecond)}px` }}
           >
             <div className="playhead-head" />
@@ -549,16 +551,14 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
         </div>
       </div>
 
-      {selectionRange && selectionRange.end - selectionRange.start > 0.02 && (
-        <SelectionBar
-          range={selectionRange}
-          onKeepSelection={onKeepSelection}
-          onExtractSelection={onExtractSelection}
-          onDeleteSelection={onDeleteSelection}
-          onLoopSelection={onLoopSelection}
-          onClear={() => onSelectionChange(null)}
-        />
-      )}
+      <SelectionBar
+        range={selectionRange}
+        onKeepSelection={onKeepSelection}
+        onExtractSelection={onExtractSelection}
+        onDeleteSelection={onDeleteSelection}
+        onLoopSelection={onLoopSelection}
+        onClear={() => onSelectionChange(null)}
+      />
     </section>
   );
 };

@@ -1,0 +1,467 @@
+/* Studio UI Motion System — Smooth Exponential Ease-Out Transitions & Overlay Animations */
+
+@keyframes backdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes backdropOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes modalPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modalPanelOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.975);
+  }
+}
+
+@keyframes popoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes popoverOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+}
+
+@keyframes floatingBarIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes floatingBarOut {
+  from {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, 8px) scale(0.97);
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toastOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+  }
+}
+
+@keyframes dropOverlayIn {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dropOverlayOut {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+
+@keyframes stageReveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes rangeFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rangeFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes inspectorIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes inspectorOut {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
+/* Modal Backdrop & Panel */
+.modal-backdrop {
+  backdrop-filter: blur(3px);
+  animation: backdropIn 180ms var(--ease-out-quart) both;
+}
+
+.modal-backdrop.is-closing {
+  animation: backdropOut 160ms var(--ease-in-out) both;
+  pointer-events: none;
+}
+
+.modal-panel {
+  animation: modalPanelIn 230ms var(--ease-out-expo) both;
+}
+
+.modal-backdrop.is-closing .modal-panel {
+  animation: modalPanelOut 160ms var(--ease-in-out) both;
+}
+
+/* Inline Per-Part Volume Popover */
+.clip-vol-popover {
+  transform-origin: top right;
+  animation: popoverIn 180ms var(--ease-out-expo) both;
+}
+
+.clip-vol-popover.is-left-aligned {
+  transform-origin: top left;
+}
+
+.clip-vol-popover.is-closing {
+  animation: popoverOut 140ms var(--ease-in-out) both;
+  pointer-events: none;
+}
+
+/* Selection Floating Action Bar */
+.selection-floating-bar {
+  animation: floatingBarIn 200ms var(--ease-out-expo) both;
+}
+
+.selection-floating-bar.is-closing {
+  animation: floatingBarOut 150ms var(--ease-in-out) both;
+  pointer-events: none;
+}
+
+/* Range Highlight Fade In & Out */
+.selection-overlay {
+  animation: rangeFadeIn 160ms var(--ease-out-quart) both;
+}
+
+.selection-overlay.is-closing {
+  animation: rangeFadeOut 150ms var(--ease-in-out) both;
+  pointer-events: none;
+}
+
+/* Smooth Clip Selection & Deselection */
+.clip-box {
+  transition:
+    border-color 200ms var(--ease-out-expo),
+    box-shadow 220ms var(--ease-out-expo),
+    opacity 180ms var(--ease-out-quart);
+}
+
+.clip-box::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  background: rgba(29, 92, 229, 0.06);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms var(--ease-out-expo);
+}
+
+.clip-box.is-selected::before {
+  opacity: 1;
+}
+
+.clip-label-group,
+.clip-duration-tag,
+.clip-flag-tag {
+  transition:
+    background-color 180ms var(--ease-out-quart),
+    border-color 180ms var(--ease-out-quart),
+    box-shadow 180ms var(--ease-out-quart);
+}
+
+.clip-box.is-selected .clip-label-group {
+  border-color: var(--accent-cobalt-border);
+  box-shadow: 0 1px 4px rgba(29, 92, 229, 0.12);
+}
+
+/* Smooth Click-to-Seek Playhead Glide (disabled during live playback or scrubbing) */
+.playhead-line.is-smooth {
+  transition: left 150ms var(--ease-out-expo);
+}
+
+/* Status Toast */
+.toast-banner {
+  animation: toastIn 220ms var(--ease-out-expo) both;
+}
+
+.toast-banner.is-closing {
+  animation: toastOut 160ms var(--ease-in-out) both;
+}
+
+/* File Drop Overlay */
+.drop-overlay {
+  backdrop-filter: blur(4px);
+  animation: dropOverlayIn 180ms var(--ease-out-expo) both;
+}
+
+.drop-overlay.is-closing {
+  animation: dropOverlayOut 150ms var(--ease-in-out) both;
+}
+
+/* Workspace & Stage Entrances */
+.empty-drop-card {
+  animation: stageReveal 280ms var(--ease-out-expo) both;
+}
+
+.timeline-stage {
+  animation: stageReveal 220ms var(--ease-out-expo) both;
+}
+
+.sequence-strip {
+  animation: stageReveal 240ms var(--ease-out-expo) both;
+}
+
+.inspector-panel-active {
+  width: 100%;
+  animation: inspectorIn 220ms var(--ease-out-expo) both;
+}
+
+.inspector-panel-active.is-closing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  animation: inspectorOut 160ms var(--ease-in-out) both;
+  pointer-events: none;
+}
+
+.inspector-panel-empty {
+  animation: inspectorIn 200ms var(--ease-out-quart) both;
+}
+
+.sequence-card {
+  animation: cardEnter 180ms var(--ease-out-expo) both;
+  transition:
+    border-color 140ms var(--ease-out-quart),
+    background-color 140ms var(--ease-out-quart),
+    transform 140ms var(--ease-out-expo),
+    box-shadow 140ms var(--ease-out-quart);
+}
+
+.sequence-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(17, 20, 27, 0.06);
+}
+
+.sequence-card:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.spec-chip {
+  animation: cardEnter 180ms var(--ease-out-expo) both;
+}
+
+/* Tactile Control Micro-Interactions */
+.btn,
+.icon-btn,
+.tool-btn,
+.pill-switch-btn,
+.scope-pill,
+.radio-option,
+.clip-vol-btn,
+.clip-vol-preset-btn,
+.seq-arrow-btn {
+  transition:
+    background-color 140ms var(--ease-out-quart),
+    border-color 140ms var(--ease-out-quart),
+    color 140ms var(--ease-out-quart),
+    box-shadow 140ms var(--ease-out-quart),
+    transform 110ms var(--ease-out-expo),
+    opacity 140ms var(--ease-out-quart);
+}
+
+.btn:active:not(:disabled),
+.icon-btn:active:not(:disabled),
+.tool-btn:active:not(:disabled),
+.scope-pill:active:not(:disabled),
+.clip-vol-btn:active:not(:disabled),
+.clip-vol-preset-btn:active:not(:disabled),
+.seq-arrow-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.radio-option:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.play-btn {
+  transition:
+    background-color 140ms var(--ease-out-quart),
+    transform 120ms var(--ease-out-expo),
+    box-shadow 160ms var(--ease-out-quart);
+}
+
+.play-btn:hover:not(:disabled) {
+  transform: scale(1.04);
+  box-shadow: 0 4px 12px rgba(17, 20, 27, 0.18);
+}
+
+.play-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.color-dot-btn {
+  transition: transform 140ms var(--ease-out-expo), box-shadow 140ms var(--ease-out-quart);
+}
+
+.color-dot-btn:active {
+  transform: scale(0.9);
+}
+
+.trim-handle::after {
+  transition:
+    background-color 140ms var(--ease-out-quart),
+    height 160ms var(--ease-out-expo),
+    transform 140ms var(--ease-out-expo);
+}
+
+.fade-handle {
+  transition:
+    opacity 150ms var(--ease-out-quart),
+    transform 140ms var(--ease-out-expo),
+    background-color 140ms var(--ease-out-quart);
+}
+
+.selection-edge-grip {
+  transition:
+    transform 140ms var(--ease-out-expo),
+    background-color 140ms var(--ease-out-quart),
+    box-shadow 140ms var(--ease-out-quart);
+}
+
+.selection-edge-time {
+  transition:
+    opacity 140ms var(--ease-out-quart),
+    transform 160ms var(--ease-out-expo);
+  transform: translateY(-2px);
+}
+
+.selection-edge-handle:hover .selection-edge-time,
+.selection-overlay.is-dragging .selection-edge-time {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.text-input,
+.inspector-name-input,
+.speed-select {
+  transition: border-color 140ms var(--ease-out-quart), box-shadow 140ms var(--ease-out-quart);
+}
+
+/* Respect User Accessibility Preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

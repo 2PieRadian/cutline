@@ -1,5 +1,6 @@
 import React from 'react';
 import type { MeterLevels } from '../../audio/playbackEngine';
+import { useSmoothHeight } from '../../hooks/useSmoothHeight';
 import type { AudioClip } from '../../types/audio';
 import { ClipInspector } from './ClipInspector';
 import { TransportControls } from './TransportControls';
@@ -47,33 +48,41 @@ export const StudioDock: React.FC<StudioDockProps> = ({
   onNormalizeSelectedClip,
   onResetSelectedClipEdits,
 }) => {
-  return (
-    <footer className="studio-dock" aria-label="Playback and part controls">
-      <TransportControls
-        hasAudio={hasAudio}
-        isPlaying={isPlaying}
-        playheadTime={playheadTime}
-        totalDuration={totalDuration}
-        loopEnabled={loopEnabled}
-        playbackRate={playbackRate}
-        masterVolume={masterVolume}
-        meterLevels={meterLevels}
-        onTogglePlay={onTogglePlay}
-        onJumpStart={onJumpStart}
-        onSkipBy={onSkipBy}
-        onToggleLoop={onToggleLoop}
-        onPlaybackRateChange={onPlaybackRateChange}
-        onMasterVolumeChange={onMasterVolumeChange}
-      />
+  const { innerRef, height, animateReady } = useSmoothHeight<HTMLDivElement>();
 
-      <ClipInspector
-        hasAudio={hasAudio}
-        selectedClip={selectedClip}
-        onUpdateSelectedClip={onUpdateSelectedClip}
-        onCommitClipChange={onCommitClipChange}
-        onNormalizeSelectedClip={onNormalizeSelectedClip}
-        onResetSelectedClipEdits={onResetSelectedClipEdits}
-      />
+  return (
+    <footer
+      className={`studio-dock ${animateReady ? 'is-height-animated' : ''}`}
+      style={height !== undefined ? { height: `${height}px` } : undefined}
+      aria-label="Playback and part controls"
+    >
+      <div ref={innerRef} className="studio-dock-inner">
+        <TransportControls
+          hasAudio={hasAudio}
+          isPlaying={isPlaying}
+          playheadTime={playheadTime}
+          totalDuration={totalDuration}
+          loopEnabled={loopEnabled}
+          playbackRate={playbackRate}
+          masterVolume={masterVolume}
+          meterLevels={meterLevels}
+          onTogglePlay={onTogglePlay}
+          onJumpStart={onJumpStart}
+          onSkipBy={onSkipBy}
+          onToggleLoop={onToggleLoop}
+          onPlaybackRateChange={onPlaybackRateChange}
+          onMasterVolumeChange={onMasterVolumeChange}
+        />
+
+        <ClipInspector
+          hasAudio={hasAudio}
+          selectedClip={selectedClip}
+          onUpdateSelectedClip={onUpdateSelectedClip}
+          onCommitClipChange={onCommitClipChange}
+          onNormalizeSelectedClip={onNormalizeSelectedClip}
+          onResetSelectedClipEdits={onResetSelectedClipEdits}
+        />
+      </div>
     </footer>
   );
 };

@@ -102,17 +102,16 @@ export const ClipBlock: React.FC<ClipBlockProps> = ({
         </div>
       )}
 
-      {isVolumeOpen && (
-        <ClipVolumePopover
-          clipName={clip.name}
-          gain={clip.gain}
-          muted={clip.muted}
-          alignLeft={leftPx + widthPx < 250}
-          onChangeGain={onChangeGain}
-          onToggleMute={onToggleMute}
-          onCommit={onCommitVolume}
-        />
-      )}
+      <ClipVolumePopover
+        isOpen={isVolumeOpen}
+        clipName={clip.name}
+        gain={clip.gain}
+        muted={clip.muted}
+        alignLeft={leftPx + widthPx < 250}
+        onChangeGain={onChangeGain}
+        onToggleMute={onToggleMute}
+        onCommit={onCommitVolume}
+      />
 
       <div
         className="trim-handle trim-handle-left"

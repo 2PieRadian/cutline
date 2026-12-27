@@ -76,4 +76,9 @@
   /* Subtle Single Elevation Tier */
   --shadow-popover: 0 8px 24px rgba(17, 20, 27, 0.08), 0 1px 3px rgba(17, 20, 27, 0.05);
   --shadow-modal: 0 20px 48px rgba(17, 20, 27, 0.14), 0 2px 6px rgba(17, 20, 27, 0.06);
+
+  /* Studio Motion Curves */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 }

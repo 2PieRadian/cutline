@@ -8,6 +8,7 @@ import './styles/timeline.css';
 import './styles/sequence.css';
 import './styles/dock.css';
 import './styles/modals.css';
+import './styles/animations.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

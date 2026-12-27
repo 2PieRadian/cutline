@@ -377,7 +377,7 @@ export const App: React.FC = () => {
         }}
       />
 
-      {isDraggingFiles && <FileDropOverlay />}
+      <FileDropOverlay isOpen={isDraggingFiles} />
 
       <StudioHeader
         hasAudio={hasAudio}
@@ -430,6 +430,7 @@ export const App: React.FC = () => {
             sources={sources}
             selectedClipId={selectedClipId}
             playheadTime={playback.playheadTime}
+            isPlaying={playback.isPlaying}
             selectionRange={selectionRange}
             toolMode={toolMode}
             pixelsPerSecond={pixelsPerSecond}
@@ -495,20 +496,19 @@ export const App: React.FC = () => {
         onResetSelectedClipEdits={handleResetSelected}
       />
 
-      {showExportModal && (
-        <ExportModal
-          clips={clips}
-          sources={sources}
-          selectedClipId={selectedClipId}
-          selectionRange={selectionRange}
-          defaultFileName={primarySource?.name ?? 'cutline-audio'}
-          isExporting={isExporting}
-          onClose={() => setShowExportModal(false)}
-          onExport={(opts) => void handleExport(opts)}
-        />
-      )}
+      <ExportModal
+        isOpen={showExportModal}
+        clips={clips}
+        sources={sources}
+        selectedClipId={selectedClipId}
+        selectionRange={selectionRange}
+        defaultFileName={primarySource?.name ?? 'cutline-audio'}
+        isExporting={isExporting}
+        onClose={() => setShowExportModal(false)}
+        onExport={(opts) => void handleExport(opts)}
+      />
 
-      {showShortcutsModal && <ShortcutsModal onClose={() => setShowShortcutsModal(false)} />}
+      <ShortcutsModal isOpen={showShortcutsModal} onClose={() => setShowShortcutsModal(false)} />
 
       <ToastBanner toast={toast} />
     </div>

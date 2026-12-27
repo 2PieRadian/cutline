@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Repeat, Scissors, Slice, Trash2, X } from 'lucide-react';
+import { useAnimatedVisibility } from '../../hooks/useAnimatedVisibility';
 import type { TimeRange } from '../../types/audio';
 import { formatShortTime } from '../../utils/formatters';
 
 interface SelectionBarProps {
-  range: TimeRange;
+  range: TimeRange | null;
   onKeepSelection: () => void;
   onExtractSelection: () => void;
   onDeleteSelection: () => void;
@@ -20,11 +21,25 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({
   onLoopSelection,
   onClear,
 }) => {
+  const isVisible = Boolean(range && range.end - range.start > 0.02);
+  const [renderedRange, setRenderedRange] = useState<TimeRange | null>(range);
+  const { shouldRender, isClosing } = useAnimatedVisibility(isVisible, 160);
+
+  useEffect(() => {
+    if (isVisible && range) setRenderedRange(range);
+  }, [isVisible, range]);
+
+  if (!shouldRender || !renderedRange) return null;
+
   return (
-    <div className="selection-floating-bar" role="toolbar" aria-label="Selection actions">
+    <div
+      className={`selection-floating-bar ${isClosing ? 'is-closing' : ''}`}
+      role="toolbar"
+      aria-label="Selection actions"
+    >
       <span className="selection-time-badge">
-        {formatShortTime(range.start)} – {formatShortTime(range.end)} (
-        {formatShortTime(range.end - range.start)})
+        {formatShortTime(renderedRange.start)} – {formatShortTime(renderedRange.end)} (
+        {formatShortTime(renderedRange.end - renderedRange.start)})
       </span>
       <button type="button" className="btn btn-sm btn-primary btn-pill" onClick={onKeepSelection}>
         <Scissors size={14} />

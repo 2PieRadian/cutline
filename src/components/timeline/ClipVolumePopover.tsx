@@ -1,8 +1,10 @@
 import React from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
+import { useAnimatedVisibility } from '../../hooks/useAnimatedVisibility';
 import { formatGainDb } from '../../utils/formatters';
 
 interface ClipVolumePopoverProps {
+  isOpen: boolean;
   clipName: string;
   gain: number;
   muted: boolean;
@@ -19,6 +21,7 @@ const VOLUME_PRESETS = [
 ];
 
 export const ClipVolumePopover: React.FC<ClipVolumePopoverProps> = ({
+  isOpen,
   clipName,
   gain,
   muted,
@@ -27,11 +30,16 @@ export const ClipVolumePopover: React.FC<ClipVolumePopoverProps> = ({
   onToggleMute,
   onCommit,
 }) => {
+  const { shouldRender, isClosing } = useAnimatedVisibility(isOpen, 150);
+  if (!shouldRender) return null;
+
   const pct = Math.round(gain * 100);
 
   return (
     <div
-      className="clip-vol-popover"
+      className={`clip-vol-popover ${alignLeft ? 'is-left-aligned' : ''} ${
+        isClosing ? 'is-closing' : ''
+      }`}
       style={alignLeft ? { left: 8, right: 'auto' } : undefined}
       role="dialog"
       aria-label={`Volume for ${clipName}`}
