@@ -8,6 +8,7 @@ import { buildWaveformOverview } from './waveformOverview';
 import {
   closeClipGaps,
   deleteRangeOnClips,
+  getPlaybackStructureSignature,
   keepRangeOnClips,
   reorderClipsInSequence,
   splitClipAtTime,
@@ -332,5 +333,57 @@ describe('Lossless Audio Modules & Clip Operations', () => {
     expect(pausedAt).toBeCloseTo(4.45, 5);
     expect(reportedTime).toBeCloseTo(4.45, 5);
     expect(engine.getCurrentTime()).toBeCloseTo(4.45, 5);
+  });
+
+  it('detects structural timeline changes (delete/move) while ignoring live volume/name edits', () => {
+    const base: AudioClip[] = [
+      {
+        id: 'a',
+        sourceId: 's1',
+        name: 'First',
+        startTime: 0,
+        sourceStart: 0,
+        duration: 4,
+        gain: 1,
+        fadeIn: 0,
+        fadeOut: 0,
+        muted: false,
+        reversed: false,
+        color: 'cobalt',
+      },
+      {
+        id: 'b',
+        sourceId: 's2',
+        name: 'Second',
+        startTime: 4,
+        sourceStart: 0,
+        duration: 4,
+        gain: 1,
+        fadeIn: 0,
+        fadeOut: 0,
+        muted: false,
+        reversed: false,
+        color: 'teal',
+      },
+    ];
+
+    const sigInitial = getPlaybackStructureSignature(base);
+    // Changing name, color, or volume should NOT alter structural signature
+    const sigNonStructural = getPlaybackStructureSignature([
+      { ...base[0], name: 'Renamed', color: 'plum', gain: 0.5, muted: true },
+      base[1],
+    ]);
+    expect(sigNonStructural).toBe(sigInitial);
+
+    // Moving first clip after second clip MUST change signature
+    const sigMoved = getPlaybackStructureSignature([
+      { ...base[0], startTime: 8 },
+      base[1],
+    ]);
+    expect(sigMoved).not.toBe(sigInitial);
+
+    // Deleting a clip MUST change signature
+    const sigDeleted = getPlaybackStructureSignature([base[1]]);
+    expect(sigDeleted).not.toBe(sigInitial);
   });
 });

@@ -68,7 +68,7 @@ export const App: React.FC = () => {
   );
   const hasAudio = clips.length > 0;
 
-  const playback = usePlayback({ clipsRef, sourcesRef, totalDuration, selectionRange });
+  const playback = usePlayback({ clips, clipsRef, sourcesRef, totalDuration, selectionRange });
 
   // Load one or more audio files
   const loadAudioFiles = useCallback(

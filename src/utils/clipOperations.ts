@@ -17,6 +17,19 @@ export function sortClipsByStart(clips: AudioClip[]): AudioClip[] {
   return [...clips].sort((a, b) => a.startTime - b.startTime);
 }
 
+/**
+ * Produces a lightweight signature of timeline properties that affect audio scheduling.
+ * Ignores visual-only fields (name, color, lane) and live-ramped fields (gain, muted).
+ */
+export function getPlaybackStructureSignature(clips: AudioClip[]): string {
+  return clips
+    .map(
+      (c) =>
+        `${c.id}:${c.sourceId}:${c.startTime.toFixed(4)}:${c.sourceStart.toFixed(4)}:${c.duration.toFixed(4)}:${c.fadeIn.toFixed(3)}:${c.fadeOut.toFixed(3)}:${c.reversed ? 1 : 0}`
+    )
+    .join('|');
+}
+
 export function splitClipAtTime(
   clips: AudioClip[],
   playheadTime: number,

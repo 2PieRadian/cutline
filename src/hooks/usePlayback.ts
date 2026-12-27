@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import { TimelinePlaybackEngine, type MeterLevels } from '../audio/playbackEngine';
 import type { AudioClip, SourceAudioFile, TimeRange } from '../types/audio';
-import { getTimelineDuration } from '../utils/clipOperations';
+import { getPlaybackStructureSignature, getTimelineDuration } from '../utils/clipOperations';
 import { clamp } from '../utils/formatters';
 
 interface UsePlaybackParams {
+  clips: AudioClip[];
   clipsRef: React.MutableRefObject<AudioClip[]>;
   sourcesRef: React.MutableRefObject<Record<string, SourceAudioFile>>;
   totalDuration: number;
@@ -13,6 +14,7 @@ interface UsePlaybackParams {
 }
 
 export function usePlayback({
+  clips,
   clipsRef,
   sourcesRef,
   totalDuration,
@@ -29,6 +31,13 @@ export function usePlayback({
   playheadRef.current = playheadTime;
 
   const engineRef = useRef<TimelinePlaybackEngine | null>(null);
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
+
+  const structureSignature = useMemo(() => getPlaybackStructureSignature(clips), [clips]);
+  const prevStructureSigRef = useRef(structureSignature);
+  const prevClipIdsRef = useRef<Set<string>>(new Set(clips.map((c) => c.id)));
+  const rescheduleTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const engine = new TimelinePlaybackEngine(
@@ -54,14 +63,14 @@ export function usePlayback({
   }, [loopEnabled, selectionRange]);
 
   useEffect(() => {
-    engineRef.current?.setPlaybackRate(playbackRate);
-  }, [playbackRate]);
-
-  useEffect(() => {
     engineRef.current?.setMasterVolume(masterVolume);
   }, [masterVolume]);
 
   const stop = useCallback(() => {
+    if (rescheduleTimerRef.current !== null) {
+      window.clearTimeout(rescheduleTimerRef.current);
+      rescheduleTimerRef.current = null;
+    }
     const pausedTime = engineRef.current?.stop();
     if (typeof pausedTime === 'number') {
       playheadRef.current = pausedTime;
@@ -75,12 +84,83 @@ export function usePlayback({
     async (time: number, customClips?: AudioClip[]) => {
       const targetClips = customClips ?? clipsRef.current;
       const dur = getTimelineDuration(targetClips);
-      if (dur <= 0 || !engineRef.current) return;
+      if (dur <= 0 || !engineRef.current) {
+        stop();
+        return;
+      }
       setIsPlaying(true);
       await engineRef.current.play(time, targetClips, sourcesRef.current, dur);
     },
-    [clipsRef, sourcesRef]
+    [clipsRef, sourcesRef, stop]
   );
+
+  useEffect(() => {
+    engineRef.current?.setPlaybackRate(playbackRate);
+    if (isPlayingRef.current && engineRef.current) {
+      const liveTime = engineRef.current.getCurrentTime();
+      void playFrom(liveTime, clipsRef.current);
+    }
+  }, [clipsRef, playFrom, playbackRate]);
+
+  // Keep live audio synchronized whenever clips are deleted, moved, reordered, trimmed, or reversed
+  useEffect(() => {
+    const prevSig = prevStructureSigRef.current;
+    const prevIds = prevClipIdsRef.current;
+    const nextIds = new Set(clips.map((c) => c.id));
+
+    prevStructureSigRef.current = structureSignature;
+    prevClipIdsRef.current = nextIds;
+
+    if (prevSig === structureSignature || !isPlayingRef.current || !engineRef.current) {
+      return;
+    }
+
+    const deletedAny = Array.from(prevIds).some((id) => !nextIds.has(id));
+    const currentTime = engineRef.current.getCurrentTime();
+    const newDuration = getTimelineDuration(clips);
+
+    if (rescheduleTimerRef.current !== null) {
+      window.clearTimeout(rescheduleTimerRef.current);
+      rescheduleTimerRef.current = null;
+    }
+
+    // No audio left or playhead now sits past the end of the timeline -> stop immediately
+    if (clips.length === 0 || newDuration <= 0.005 || currentTime >= newDuration - 0.005) {
+      const stoppedAt = Math.min(currentTime, Math.max(0, newDuration));
+      engineRef.current.stop();
+      playheadRef.current = stoppedAt;
+      setPlayheadTime(stoppedAt);
+      setIsPlaying(false);
+      setMeterLevels({ left: 0, right: 0 });
+      return;
+    }
+
+    // Immediate reschedule on clip deletion; short 40ms debounce during continuous dragging
+    if (deletedAny) {
+      void playFrom(currentTime, clips);
+    } else {
+      rescheduleTimerRef.current = window.setTimeout(() => {
+        rescheduleTimerRef.current = null;
+        if (!isPlayingRef.current || !engineRef.current) return;
+        const liveTime = engineRef.current.getCurrentTime();
+        const latestClips = clipsRef.current;
+        const latestDur = getTimelineDuration(latestClips);
+        if (latestClips.length === 0 || liveTime >= latestDur - 0.005) {
+          stop();
+          return;
+        }
+        void playFrom(liveTime, latestClips);
+      }, 40);
+    }
+  }, [clips, clipsRef, playFrom, stop, structureSignature]);
+
+  useEffect(() => {
+    return () => {
+      if (rescheduleTimerRef.current !== null) {
+        window.clearTimeout(rescheduleTimerRef.current);
+      }
+    };
+  }, []);
 
   const togglePlay = useCallback(() => {
     if (isPlaying) {
